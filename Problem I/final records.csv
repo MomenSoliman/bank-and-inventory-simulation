@@ -1,0 +1,11 @@
+station,customer_id,type,arrival,interarrival,start,end,wait,service
+CSE,1,ACCOUNT,3,3.0,3,7,0,4
+CSE,2,ACCOUNT,4,1.0,7,15,3,8
+Drive_in,3,CASH,5,1.0,5,9,0,4
+Drive_in,4,CASH,8,3.0,9,12,1,3
+CSE,5,ACCOUNT,11,3.0,15,21,4,6
+Drive_in,6,CASH,12,1.0,12,15,0,3
+CSE,7,ACCOUNT,15,3.0,21,29,6,8
+Drive_in,8,CASH,15,0.0,15,17,0,2
+CSE,9,ACCOUNT,15,0.0,29,33,14,4
+Drive_in,10,CASH,18,3.0,18,20,0,2
