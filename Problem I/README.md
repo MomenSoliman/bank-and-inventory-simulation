@@ -1,122 +1,120 @@
 # Problem I - Bank Multi-Channel Queue Simulation
 
-This package contains the implementation for the bank queue simulation in the
-`Simulation Term Project` repository.
+A discrete-event simulation of a bank with three service stations, written in Python.
+It estimates waiting times, queue lengths, waiting probabilities and server idle time,
+and checks the random generators against their theoretical distributions.
+
+## Highlights
+
+- **Event-driven engine:** a heap-based event list, with a single simulation clock owned by `Simulator`.
+- **Reproducible runs:** simultaneous events are ordered by a fixed rule (departures before arrivals, then lower customer id), so the same seed always gives the same result.
+- **Custom random-number generator:** an LCG with a mid-square output step, with independent streams for arrivals, customer type and service times.
+- **Empirical distributions:** cumulative tables with inverse-transform sampling, and theoretical means available for validation.
+- **Validated results:** experimental service and inter-arrival means are compared with the theoretical values, and a run was cross-checked against an independent reference simulation.
+- **Full data trail:** every customer is recorded in a pandas DataFrame (arrival, inter-arrival, start, end, wait, service), with CSV export.
+- **Desktop GUI:** a Tkinter window with a summary, a records table and charts (average wait, waiting probability, maximum queue, idle fraction, and waiting time over time).
+- **Object-oriented design:** small classes with a single responsibility (customer, server, station, bank, event, statistics, result).
 
 ## Model
 
-The bank has three service stations:
+| Station | Serves | Queue |
+|---|---|---|
+| Drive-in teller | Cash customers | Up to 2 waiting cars, plus the car being served |
+| Inside teller | Cash customers (overflow from the drive-in) | Unlimited |
+| Customer service employee (CSE) | Account customers | Unlimited |
 
-- **Drive-in:** configured with a queue capacity of 3.
-- **Inside:** unlimited queue capacity and used for overflow cash customers.
-- **CSE:** unlimited queue capacity for account customers.
+- 30% of customers need an account service (CSE) and 70% need a cash service (teller).
+- A cash customer goes to the drive-in teller while its waiting line has room, otherwise inside.
+- Inter-arrival times, teller service times and CSE service times follow the discrete distributions from the problem statement.
 
-`CustomerType.ACCOUNT` customers are sent to CSE. `CustomerType.CASH` customers
-are sent to Drive-in while its queue can accept them and to Inside after the
-drive-in capacity rule is exceeded.
+## Performance measures
 
-## Packages
+`SimulationResult` reports:
 
-### `Domain_and_Data`
-
-- `customer.py`: `CustomerType` enum and `Customer` dataclass.
-- `server.py`: state for the single server at a station.
-- `station.py`: FIFO queue, capacity, server, and station-statistics integration.
-- `StationStats.py`: waiting, queue, and service statistics.
-- `distributions.py`: planned discrete distribution implementation.
-- `Rand_Generator.py`: planned random-number generator implementation.
-
-### `Simulation_Core`
-
-- `bank.py`: station definitions and customer routing.
-- `event.py`: arrival/departure event and station association.
-- `simulation.py`: planned event-list simulation control.
-- `SimulationConfig.py`: simulation parameters.
-- `SimulationResult.py`: calculation of required summary metrics.
-
-### `UI_and_Experiments`
-
-- `gui.py`: planned graphical interface.
-- `experiments.py`: planned baseline, replication, and comparison experiments.
-
-## Implemented classes
-
-### `Customer`
-
-Stores:
-
-- unique integer `id`;
-- `CustomerType` (`ACCOUNT` or `CASH`);
-- `arrival`, `start`, and `end` times.
-
-It exposes `wait_time()` and `service_time()` for completed or partially
-completed service records.
-
-### `Server`
-
-Stores `curr_customer` and `busy_time`, and provides:
-
-- `is_busy()`;
-- `start_service(customer)`;
-- `finish_service()`.
-
-### `Station`
-
-Stores a station type, queue capacity, FIFO deque, server, and `StationStats`.
-The queue methods are `can_accept_customer()`, `enqueue_customer()`,
-`dequeue_customer()`, `has_waiting()`, `start_service()`, and
-`finish_service(customer)`.
-
-The station implementation tracks a maximum queue length and records customer
-statistics on service completion.
-
-### `StationStats`
-
-Tracks total wait, number that waited, maximum queue length, number served, and
-total service time. `record(customer)` updates the statistics after completion.
-
-### `SimulationResult`
-
-`from_stations(stations, clock)` calculates:
-
-| Metric | Field |
+| Measure | Field |
 |---|---|
 | Average service time by customer type | `avg_service_by_type` |
 | Average waiting time per station | `avg_wait_by_station` |
-| Average waiting time overall | `avg_wait_all` |
-| Maximum queue length | `max_queue` |
-| Probability a customer waits | `p_wait` |
-| Server idle fraction | `idle_fraction` |
+| Average waiting time, all customers | `avg_wait_all` |
+| Maximum queue length per station | `max_queue` |
+| Probability that a customer waits | `p_wait` |
+| Idle fraction of each server | `idle_fraction` |
+| Per-customer records | `records` (DataFrame) |
 
-The result uses safe division and reports 0.0 for unavailable or empty values.
+## Project structure
 
-### `SimulationConfig`
+```
+Problem I/
+├── main.py                  # runs one simulation and prints the results
+├── Domain_and_Data/
+│   ├── customer.py          # CustomerType enum and Customer dataclass
+│   ├── server.py            # a single server (busy state and busy time)
+│   ├── station.py           # server + waiting queue + statistics
+│   ├── StationStats.py      # waiting, queue and service statistics
+│   ├── distributions.py     # discrete distribution (CDF table, sampling, mean)
+│   └── Rand_Generator.py    # LCG + mid-square random generator
+├── Simulation_Core/
+│   ├── bank.py              # stations and customer routing
+│   ├── event.py             # arrival/departure events and their ordering
+│   ├── simulation.py        # event loop (Simulator)
+│   ├── SimulationConfig.py  # simulation parameters
+│   └── SimulationResult.py  # summary measures and records table
+└── UI_and_Experiments/
+    ├── gui.py               # Tkinter interface
+    └── experiments.py       # experiment runner
+```
 
-Defaults:
+## Running
 
-- account probability: `0.3`;
-- drive-in capacity: `3`;
-- customers: `100`;
-- random seed: `897`.
+Install the requirements once:
 
-## Current limitations
+```bash
+pip install pandas matplotlib
+```
 
-- `main.py` does not start a simulation.
-- `Simulator.run()`, `_onArrival()`, and `_onDeparture()` are placeholders.
-- `distributions.py`, `Rand_Generator.py`, `gui.py`, and `experiments.py` have
-  no implementation yet.
-- Some bank routing code still references older station names/API methods
-  (`add_customer`, `queue`, `name`, and `stats`) instead of the current
-  `enqueue_customer`, `_queue`, `station_type`, and `_stats` interface.
-  These surfaces need to be aligned before the application can run end-to-end.
+Tkinter ships with Python on Windows and macOS. On Linux, install it with `sudo apt install python3-tk`.
 
-## Usage status
+From the `Problem I` folder:
 
-The project currently provides reusable Python domain classes, but it does not
-yet provide a complete runnable simulation. When development is complete,
-`main.py` is intended to configure and run `Simulator`.
+```bash
+python main.py                          # one run, results printed in the terminal
+python UI_and_Experiments/gui.py        # the graphical interface
+```
+
+In the GUI, enter the number of customers and a seed, click **Run simulation**,
+then browse the Summary, Records and Charts tabs. Use **Export records to CSV** to save every row.
+
+## Example run
+
+Seed 20261216, 100 customers:
+
+| Station | Avg wait (min) | P(wait) | Max queue | Idle fraction |
+|---|---|---|---|---|
+| Drive-in | 3.76 | 0.88 | 2 | 0.281 |
+| Inside | 1.73 | 0.47 | 2 | 0.796 |
+| CSE | 31.74 | 0.97 | 11 | 0.013 |
+
+Overall average wait: 13.25 min. Average service time: 3.34 min (cash) and 6.63 min (account).
+
+The customer service desk is the bottleneck: account customers arrive about every 6 minutes
+and each needs about 6.2 minutes of service, so its queue keeps growing while the tellers stay lightly loaded.
+
+## Modelling assumptions
+
+- At the same time, departures are processed before arrivals, then the lower customer id first.
+- The drive-in limit counts waiting cars only, not the car at the teller.
+- The first arrival happens after the first drawn inter-arrival time.
+- Waiting time is `start - arrival`, averaged over every customer served at that station, including zero waits.
+- Idle fraction is `1 - busy time / total simulation time`, where the total simulation time is the time of the last departure in the system.
+
+## Roadmap
+
+- Replicated runs with 95% confidence intervals.
+- Comparison of adding one extra employee (drive-in teller, inside teller or customer service) to find which reduces the average wait the most.
 
 ## Requirements
 
 - Python 3.10 or newer
-- No third-party dependency is currently required
+- pandas
+- matplotlib
+- Tkinter (for the GUI)
